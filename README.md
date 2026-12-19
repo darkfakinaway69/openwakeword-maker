@@ -3,7 +3,7 @@
 Type a phrase, get a ready-to-use [openWakeWord](https://github.com/dscripka/openWakeWord) wake word model (`.tflite`). No coding.
 
 ## How
-1. Fork this repo (or use it if it's yours), open **Actions** › **Make a wake word** › **Run workflow**.
+1. Fork this repo, open **Actions** › **Make a wake word** › **Run workflow**.
 2. Type your phrase (e.g. `Hey Destroyer`), pick a size (normal is fine), press **Run workflow**.
 3. Wait (normal ≈ 2–3 hours on GitHub's free machine).
 4. Download `<phrase>.tflite` from **Releases** (e.g. `hey_destroyer.tflite`).
