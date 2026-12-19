@@ -24,7 +24,7 @@ jobs:
       PHRASE_INPUT: ${{ inputs.phrase }}
       SIZE: ${{ inputs.size }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check the phrase
         run: |
@@ -35,18 +35,25 @@ jobs:
           echo "NAME=$name" >> "$GITHUB_ENV"
           echo "Phrase: $phrase  ->  $name.tflite"
 
-      - name: Make disk space
+      - name: Check disk space (needs about 25 GB)
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup
-          # the runner's second disk (/mnt) is bigger when it has one
-          if sudo mkdir -p /mnt/work 2>/dev/null && [ "$(df --output=avail -k /mnt | tail -1)" -gt 30000000 ]; then
-            sudo chown "$USER" /mnt/work; echo "WORK=/mnt/work" >> "$GITHUB_ENV"
-          else
-            mkdir -p "$HOME/work"; echo "WORK=$HOME/work" >> "$GITHUB_ENV"
+          free_gb() { echo $(( $(df --output=avail -k "$1" | tail -1) / 1048576 )); }
+          if [ "$(free_gb /)" -lt 40 ]; then  # make room only when needed (takes ~2 minutes)
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup
           fi
-          df -h / /mnt || true
+          # use the runner's second disk (/mnt) when it has more room
+          if [ -d /mnt ] && [ "$(free_gb /mnt)" -gt "$(free_gb /)" ] && sudo mkdir -p /mnt/work; then
+            sudo chown "$USER" /mnt/work; work=/mnt/work
+          else
+            work=$HOME/work; mkdir -p "$work"
+          fi
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          echo "Working in $work, $(free_gb "$work") GB free"
+          if [ "$(free_gb "$work")" -lt 25 ]; then echo "::error::Not enough disk space on this GitHub machine; please run it again"; exit 1; fi
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: false
 
       - name: Install tools
         run: bash scripts/setup.sh
@@ -77,6 +84,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp "$WORK/output/$NAME.tflite" "$NAME.tflite"
+          # a few of the made-up voices saying the phrase, to check the pronunciation
+          mkdir voice-samples
+          ls "$WORK/output/$NAME/positive_test"/*.wav | head -12 | while read -r f; do cp "$f" voice-samples/; done
+          (cd voice-samples && n=1 && for f in *.wav; do mv "$f" "$(printf 'sample_%02d.wav' $n)"; n=$((n+1)); done)
+          zip -qr "$NAME-voice-samples.zip" voice-samples
           {
             echo "Wake word: **$PHRASE** ($SIZE training)"
             echo
@@ -85,11 +97,11 @@ jobs:
             echo "Works with openWakeWord v0.5.1 melspectrogram.tflite and embedding_model.tflite."
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
-          gh release create "$NAME-$GITHUB_RUN_NUMBER" "$NAME.tflite" --title "$PHRASE" --notes-file notes.md
+          gh release create "$NAME-$GITHUB_RUN_NUMBER" "$NAME.tflite" "$NAME-voice-samples.zip" --title "$PHRASE" --notes-file notes.md
 
       - name: Keep the model as a download too
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NAME }}
           path: |
