@@ -23,3 +23,5 @@ deep-phonemizer==0.0.19
 huggingface_hub
 pyarrow
 soundfile
+g2p_en==2.1.0
+nltk==3.8.1
