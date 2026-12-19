@@ -10,10 +10,11 @@ import yaml
 work, phrase, name, quality = sys.argv[1:5]
 
 # clips of the phrase (and of sound-alikes) to make, validation clips, training steps
+# (measured on GitHub's free 4-core machine: about 1,000 clips a minute; quick ≈ 25 min in all)
 SIZES = {
-    "quick": (3000, 1000, 10000),
-    "normal": (10000, 2000, 25000),
-    "best": (25000, 3000, 50000),
+    "quick": (3000, 1000, 10000),      # for trying a phrase
+    "normal": (20000, 4000, 50000),    # openWakeWord's recommended minimum
+    "best": (50000, 5000, 100000),
 }
 n_samples, n_val, steps = SIZES[quality]
 

@@ -31,7 +31,9 @@ jobs:
           phrase=$(printf '%s' "$PHRASE_INPUT" | tr '[:upper:]' '[:lower:]' | tr -c "a-z0-9' \n-" ' ' | tr -s ' ' | sed 's/^ //; s/ $//')
           name=$(printf '%s' "$phrase" | sed "s/'//g; s/[^a-z0-9]\{1,\}/_/g; s/^_//; s/_$//")
           if [ -z "$name" ]; then echo "::error::Type a phrase made of letters, e.g. Hey Destroyer"; exit 1; fi
+          title=$(printf '%s' "$PHRASE_INPUT" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
           echo "PHRASE=$phrase" >> "$GITHUB_ENV"
+          echo "TITLE=$title" >> "$GITHUB_ENV"
           echo "NAME=$name" >> "$GITHUB_ENV"
           echo "Phrase: $phrase  ->  $name.tflite"
 
@@ -79,6 +81,9 @@ jobs:
       - name: Make the .tflite and check it
         run: $WORK/tf-env/bin/python scripts/to_tflite.py "$WORK/output" "$NAME" "$WORK/validation_set_features.npy"
 
+      - name: Test it with real audio
+        run: $WORK/tf-env/bin/python scripts/check_audio.py "$WORK/output" "$NAME" "$WORK/openwakeword/openwakeword/resources/models"
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,14 +95,14 @@ jobs:
           (cd voice-samples && n=1 && for f in *.wav; do mv "$f" "$(printf 'sample_%02d.wav' $n)"; n=$((n+1)); done)
           zip -qr "$NAME-voice-samples.zip" voice-samples
           {
-            echo "Wake word: **$PHRASE** ($SIZE training)"
+            echo "Wake word: **$TITLE** ($SIZE training)"
             echo
             cat "$WORK/output/report.txt"
             echo
             echo "Works with openWakeWord v0.5.1 melspectrogram.tflite and embedding_model.tflite."
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
-          gh release create "$NAME-$GITHUB_RUN_NUMBER" "$NAME.tflite" "$NAME-voice-samples.zip" --title "$PHRASE" --notes-file notes.md
+          gh release create "$NAME-$GITHUB_RUN_NUMBER" "$NAME.tflite" "$NAME-voice-samples.zip" --title "$TITLE" --notes-file notes.md
 
       - name: Keep the model as a download too
         if: always()
