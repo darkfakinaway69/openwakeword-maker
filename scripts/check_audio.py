@@ -56,6 +56,8 @@ def best_score(path):
 
 def rate_heard(folder):
     clips = sorted(glob.glob(os.path.join(out_dir, name, folder, "*.wav")))[:CLIPS]
+    if not clips:
+        sys.exit(f"No clips found in {folder}")
     return float(np.mean([best_score(c) >= 0.5 for c in clips])), len(clips)
 
 

@@ -1,4 +1,5 @@
 name: Make a wake word
+run-name: "${{ inputs.phrase }} (${{ inputs.size }})"
 
 on:
   workflow_dispatch:
