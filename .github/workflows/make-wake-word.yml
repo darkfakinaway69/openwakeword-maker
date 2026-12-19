@@ -51,7 +51,7 @@ jobs:
           echo "Working in $work, $(free_gb "$work") GB free"
           if [ "$(free_gb "$work")" -lt 25 ]; then echo "::error::Not enough disk space on this GitHub machine; please run it again"; exit 1; fi
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
 
