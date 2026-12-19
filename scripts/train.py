@@ -24,4 +24,11 @@ torch.onnx.export = export
 
 script = sys.argv[1]
 sys.argv = [script] + sys.argv[2:]
-runpy.run_path(script, run_name="__main__")
+try:
+    runpy.run_path(script, run_name="__main__")
+except ModuleNotFoundError as e:
+    # openWakeWord's --convert_to_tflite flag defaults to the string "False", which counts as on, so after saving
+    # the ONNX model it always tries its old onnx_tf converter. That step is done by to_tflite.py instead.
+    if e.name != "onnx_tf":
+        raise
+    print("Model trained and saved; the .tflite is made in the next step.")
