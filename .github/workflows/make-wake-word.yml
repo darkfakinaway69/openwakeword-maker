@@ -9,7 +9,7 @@ on:
         required: true
         default: "Hey Destroyer"
       size:
-        description: "Training size (quick ≈ 1 h, normal ≈ 2-3 h, best ≈ 5 h)"
+        description: "Training size (quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h)"
         type: choice
         options: [normal, quick, best]
         default: normal
