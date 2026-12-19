@@ -1,6 +1,7 @@
 # Versions from openWakeWord's automatic training notebook (they work together on Python 3.10)
 numpy==1.26.4
 scipy==1.11.4
+setuptools==69.5.1  # pronouncing and speechbrain still import pkg_resources
 pyyaml
 tqdm
 requests
