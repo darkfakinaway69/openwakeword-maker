@@ -79,7 +79,8 @@ jobs:
             echo "Read as: /$(cat "$WORK/sounds.txt")/"
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
-          gh release create "$NAME-listen-$GITHUB_RUN_NUMBER" "$NAME-voice-samples.zip" --prerelease --title "Listen: $TITLE" --notes-file notes.md
+          # the release's name doesn't show the phrase (owner); the files and notes still do
+          gh release create "listen-$GITHUB_RUN_NUMBER" "$NAME-voice-samples.zip" --prerelease --title "Listen #$GITHUB_RUN_NUMBER" --notes-file notes.md
 
       - name: Download training data (about 19 GB)
         if: env.SIZE != 'listen'
@@ -131,7 +132,8 @@ jobs:
             echo "Works with openWakeWord v0.5.1 melspectrogram.tflite and embedding_model.tflite."
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
-          gh release create "$NAME-$GITHUB_RUN_NUMBER" "$NAME.tflite" "$NAME-voice-samples.zip" --title "$TITLE" --notes-file notes.md
+          # the release's name doesn't show the phrase (owner); the files and notes still do
+          gh release create "wake-word-$GITHUB_RUN_NUMBER" "$NAME.tflite" "$NAME-voice-samples.zip" --title "Wake word #$GITHUB_RUN_NUMBER ($SIZE)" --notes-file notes.md
 
       - name: Keep the model as a download too
         if: always() && env.SIZE != 'listen'
