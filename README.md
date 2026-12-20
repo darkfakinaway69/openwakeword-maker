@@ -2,18 +2,28 @@
 
 Type a phrase, get a ready-to-use [openWakeWord](https://github.com/dscripka/openWakeWord) wake word model (`.tflite`). No coding.
 
-Two ways to use it:
-- **Windows app**: everything on your own PC, no GitHub account. Best with an NVIDIA graphics card.
-- **On GitHub**: free, runs on GitHub's computers, works from any PC (steps further down).
+## Pick one of 2 choices
 
-## Windows app
+| | **Choice 1: Windows app** | **Choice 2: On GitHub** |
+|---|---|---|
+| Where it runs | Your own PC | GitHub's computers (free) |
+| You need | A Windows PC, ideally with an NVIDIA graphics card | A free GitHub account; any PC, Mac or phone browser |
+| Setup | Once: about 30 GB download | None |
+| Time for a *best* wake word | About 1 hour with an NVIDIA card (estimate) | About 3 hours |
+| Your own voice | Record it in the app | Upload a password-protected file |
+
+Both make the same kind of `.tflite` file. Not sure? Strong PC with NVIDIA: **Choice 1**. Anything else: **Choice 2**.
+
+---
+
+## Choice 1: Windows app
 1. Download [WakeWordMaker.exe](https://github.com/darkfakinaway69/openwakeword-maker/releases/download/windows-app/WakeWordMaker.exe) and open it (if Windows warns about an unknown publisher: **More info › Run anyway**).
 2. **Setup** page › **Set up everything**. Once only: it installs WSL (Windows' Linux part; asks for permission and a restart), its own Ubuntu, the training tools and about 19 GB of training data. You can close it during the download; it carries on next time.
 3. **Make a wake word** page: type the phrase, press **Listen first** and play the samples. Sounds wrong? Change the spelling and listen again.
 4. Press **Make the wake word**. The `.tflite` and a report land in `Documents\Wake Word Maker`.
 5. Optional, **Record my voice** page: record yourself saying it 40 times; the next wake word you make learns your voice too. The recordings never leave your PC.
 
-**Recommended PC**
+### Recommended PC
 | | Minimum | Recommended |
 |---|---|---|
 | Windows | 10 (version 2004) or 11, 64-bit | 11 |
@@ -24,10 +34,14 @@ Two ways to use it:
 
 The **Setup** page's **Remove** button deletes the app's Ubuntu and its 30 GB again (your wake words and recordings stay).
 
-## On GitHub: before you start
+---
+
+## Choice 2: On GitHub
+
+### Before you start
 Fork this repo (**Fork** button, top right). In your fork open **Actions** and press the green button to turn them on (first time only).
 
-## On GitHub, step 1: Listen first (≈ 5 min)
+### Step 1: Listen first (≈ 5 min)
 Made-up voices learn your phrase, and they may say it differently from you. Check that first; a wrong one wastes hours.
 
 1. **Actions** › **Make a wake word** › **Run workflow**.
@@ -37,13 +51,13 @@ Made-up voices learn your phrase, and they may say it differently from you. Chec
 
 To try several spellings at once, put commas between them: `Hey Gladdos, Hey Glad oss`. The samples take turns (the release notes say which is which).
 
-## On GitHub, step 2: Make the wake word
+### Step 2: Make the wake word
 1. **Run workflow** again with **exactly the spelling that sounded right**. If two or more sounded right, give them all (commas between): the model learns every one, so it copes better with how you really say it.
 2. Optional, **Don't wake up for**: words that sound close but shouldn't wake it (e.g. `Gladys, hey glad`). Leave it empty if you're not sure.
 3. Pick a size: **normal** (≈ 1.5 hours) is fine, **best** (≈ 3 hours, a bigger model) wakes up more reliably, **quick** (≈ 20 min) is only for trying.
 4. When it's done, open **Releases** › **Wake word #…** and download `<phrase>.tflite` (e.g. `hey_destroyer.tflite`). The notes show how well it did.
 
-## On GitHub, optional: train on your own voice
+### Optional: train on your own voice
 Your recordings make the model extra good at hearing **you**. Easiest: use the **Windows app** (its **Record my voice** page, nothing to upload). On GitHub it's all clicks too, but your repo is public, so the recordings go up in a **password-protected** file:
 
 1. **Record** yourself saying the wake word **30–50 times** (any phone voice recorder). Vary it: normal, fast, tired, louder, quieter, in the car with the fan on. One file per saying, or one long recording with a short pause between each.
@@ -59,6 +73,8 @@ Notes:
 - More recordings later? Make the `.7z` again and upload it with the same name (it replaces the old one).
 - A `.zip` with a password works too. Without a password the run warns you: anyone could download your voice.
 - Comfortable with Git? `tools\lock-my-voice.ps1` does steps 3 and 5 for you and makes `my-voice.locked` (commit and push it).
+
+---
 
 ## Tips
 - 2–4 syllables work best ("Hey Destroyer" beats "Destroyer").
