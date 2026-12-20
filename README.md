@@ -2,10 +2,32 @@
 
 Type a phrase, get a ready-to-use [openWakeWord](https://github.com/dscripka/openWakeWord) wake word model (`.tflite`). No coding.
 
-## Before you start
+Two ways to use it:
+- **Windows app**: everything on your own PC, no GitHub account. Best with an NVIDIA graphics card.
+- **On GitHub**: free, runs on GitHub's computers, works from any PC (steps further down).
+
+## Windows app
+1. Download [WakeWordMaker.exe](https://github.com/darkfakinaway69/openwakeword-maker/releases/download/windows-app/WakeWordMaker.exe) and open it (if Windows warns about an unknown publisher: **More info › Run anyway**).
+2. **Setup** page › **Set up everything**. Once only: it installs WSL (Windows' Linux part; asks for permission and a restart), its own Ubuntu, the training tools and about 19 GB of training data. You can close it during the download; it carries on next time.
+3. **Make a wake word** page: type the phrase, press **Listen first** and play the samples. Sounds wrong? Change the spelling and listen again.
+4. Press **Make the wake word**. The `.tflite` and a report land in `Documents\Wake Word Maker`.
+5. Optional, **Record my voice** page: record yourself saying it 40 times; the next wake word you make learns your voice too. The recordings never leave your PC.
+
+**Recommended PC**
+| | Minimum | Recommended |
+|---|---|---|
+| Windows | 10 (version 2004) or 11, 64-bit | 11 |
+| Graphics | none (uses the processor: a *best* run can take 12+ hours) | **NVIDIA** card with 6 GB or more (e.g. RTX 3060) |
+| Memory | 16 GB | 32 GB |
+| Free disk | 30 GB | 50 GB |
+| Other | Virtualization turned on in the BIOS (SVM on AMD, VT-x on Intel) | |
+
+The **Setup** page's **Remove** button deletes the app's Ubuntu and its 30 GB again (your wake words and recordings stay).
+
+## On GitHub: before you start
 Fork this repo (**Fork** button, top right). In your fork open **Actions** and press the green button to turn them on (first time only).
 
-## Step 1: Listen first (≈ 5 min)
+## On GitHub, step 1: Listen first (≈ 5 min)
 Made-up voices learn your phrase, and they may say it differently from you. Check that first; a wrong one wastes hours.
 
 1. **Actions** › **Make a wake word** › **Run workflow**.
@@ -15,13 +37,13 @@ Made-up voices learn your phrase, and they may say it differently from you. Chec
 
 To try several spellings at once, put commas between them: `Hey Gladdos, Hey Glad oss`. The samples take turns (the release notes say which is which).
 
-## Step 2: Make the wake word
+## On GitHub, step 2: Make the wake word
 1. **Run workflow** again with **exactly the spelling that sounded right**. If two or more sounded right, give them all (commas between): the model learns every one, so it copes better with how you really say it.
 2. Optional, **Don't wake up for**: words that sound close but shouldn't wake it (e.g. `Gladys, hey glad`). Leave it empty if you're not sure.
 3. Pick a size: **normal** (≈ 1.5 hours) is fine, **best** (≈ 3 hours, a bigger model) wakes up more reliably, **quick** (≈ 20 min) is only for trying.
 4. When it's done, open **Releases** › **Wake word #…** and download `<phrase>.tflite` (e.g. `hey_destroyer.tflite`). The notes show how well it did.
 
-## Optional: train on your own voice
+## On GitHub, optional: train on your own voice
 Your recordings make the model extra good at hearing **you**. They're locked with a password, so nobody else can play them.
 
 1. Record yourself saying the wake word **30–50 times** (any phone voice recorder). Vary it: normal, fast, tired, louder, quieter, in the car with the fan on. One file per saying, or one long recording with a short pause between each.

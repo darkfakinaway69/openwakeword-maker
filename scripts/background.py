@@ -44,7 +44,8 @@ print("room echoes:", len(os.listdir(rir_dir)))
 # Background sounds: parts of AudioSet (balanced train set)
 bg_dir = os.path.join(work, "background")
 os.makedirs(bg_dir, exist_ok=True)
-if not os.listdir(bg_dir):
+done = os.path.join(work, "background.done")  # (outside the folder: training reads every file in it)
+if not os.path.exists(done):  # a cut-off download (the Windows app can be closed mid-way) starts again
     for part in AUDIOSET_PARTS:
         path = hf_hub_download("agkphysics/AudioSet", part, repo_type="dataset", local_dir=os.path.join(work, "audioset"))
         table = pq.read_table(path, columns=["video_id", "audio"])
@@ -58,4 +59,5 @@ if not os.listdir(bg_dir):
                 save16k(os.path.join(bg_dir, f"{vid}.wav"), audio, rate)
         os.remove(path)
     shutil.rmtree(os.path.join(work, "audioset"), ignore_errors=True)
+    open(done, "w").close()
 print("background sounds:", len(os.listdir(bg_dir)))
