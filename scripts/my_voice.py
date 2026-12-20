@@ -107,6 +107,7 @@ def save(path, clip):
 
 
 train_dir = os.path.join(model_dir, "positive_train")
+os.makedirs(train_dir, exist_ok=True)
 for i, clip in enumerate(train):
     for c in range(copies):
         save(os.path.join(train_dir, f"my_voice_{i:03d}_{c:03d}.wav"), clip)
