@@ -5,3 +5,4 @@ my-voice/
 __pycache__/
 *.tflite
 *.onnx
+windows/*.exe

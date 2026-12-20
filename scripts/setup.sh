@@ -16,9 +16,10 @@ mkdir -p "$WORK"
 cd "$WORK"
 
 # --- training environment -------------------------------------------------
-uv venv -q -p 3.10 train-env
+uv venv -q --allow-existing -p 3.10 train-env
 TP=train-env/bin/python
-uv pip install -q -p $TP torch==2.1.2 torchaudio==2.1.2 --index-url https://download.pytorch.org/whl/cpu
+# TORCH_INDEX: the Windows app sets .../whl/cu121 when an NVIDIA card is found (GitHub's machines have none)
+uv pip install -q -p $TP torch==2.1.2 torchaudio==2.1.2 --index-url "${TORCH_INDEX:-https://download.pytorch.org/whl/cpu}"
 printf 'torch==2.1.2\ntorchaudio==2.1.2\n' > torch-pins.txt
 uv pip install -q -p $TP -c torch-pins.txt -r "$HERE/requirements-train.txt"
 
@@ -43,7 +44,7 @@ fi
 # --- conversion environment -----------------------------------------------
 # (not needed when only making voice samples to listen to)
 if [ "${SIZE:-}" = listen ]; then echo "Setup done in $WORK (voice samples only)"; exit 0; fi
-uv venv -q -p 3.10 tf-env
+uv venv -q --allow-existing -p 3.10 tf-env
 uv pip install -q -p tf-env/bin/python -r "$HERE/requirements-tf.txt"
 
 echo "Setup done in $WORK"
