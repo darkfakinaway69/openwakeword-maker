@@ -13,10 +13,13 @@ Made-up voices learn your phrase, and they may say it differently from you. Chec
 3. When it's done, open **Releases** › **Listen #…** and download `<phrase>-voice-samples.zip`. Play the clips.
 4. Sounds wrong? Run it again with the phrase spelled the way it sounds (e.g. `Hey Gladdos` instead of `Hey GLaDOS`). Repeat until it sounds right.
 
+To try several spellings at once, put commas between them: `Hey Gladdos, Hey Glad oss`. The samples take turns (the release notes say which is which).
+
 ## Step 2: Make the wake word
-1. **Run workflow** again with **exactly the spelling that sounded right**.
-2. Pick a size: **normal** (≈ 1.5 hours) is fine, **best** (≈ 3 hours) wakes up more reliably, **quick** (≈ 20 min) is only for trying.
-3. When it's done, open **Releases** › **Wake word #…** and download `<phrase>.tflite` (e.g. `hey_destroyer.tflite`). The notes show how well it did.
+1. **Run workflow** again with **exactly the spelling that sounded right**. If two or more sounded right, give them all (commas between): the model learns every one, so it copes better with how you really say it.
+2. Optional, **Don't wake up for**: words that sound close but shouldn't wake it (e.g. `Gladys, hey glad`). Leave it empty if you're not sure.
+3. Pick a size: **normal** (≈ 1.5 hours) is fine, **best** (≈ 3 hours, a bigger model) wakes up more reliably, **quick** (≈ 20 min) is only for trying.
+4. When it's done, open **Releases** › **Wake word #…** and download `<phrase>.tflite` (e.g. `hey_destroyer.tflite`). The notes show how well it did.
 
 ## Tips
 - 2–4 syllables work best ("Hey Destroyer" beats "Destroyer").

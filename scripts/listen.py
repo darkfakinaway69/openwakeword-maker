@@ -15,8 +15,10 @@ sys.path.insert(0, os.path.join(work, "piper-sample-generator"))
 from generate_samples import generate_samples  # noqa: E402
 from piper_phonemize import phonemize_espeak  # noqa: E402
 
+# several spellings (commas between) take turns: sample_01 is the first, sample_02 the second...
+spellings = [p.strip() for p in phrase.split(",") if p.strip()]
 generate_samples(
-    text=[phrase], max_samples=count, batch_size=count,
+    text=spellings, max_samples=count, batch_size=count,
     noise_scales=[1.0], noise_scale_ws=[1.0], length_scales=[0.75, 1.0, 1.25],
     output_dir=out, auto_reduce_batch_size=True,
     file_names=[f"sample_{i:02d}.wav" for i in range(1, count + 1)],
@@ -25,7 +27,11 @@ generate_samples(
 # how the voices read the phrase (the same espeak sounds the voice model is given)
 model = os.path.join(work, "piper-sample-generator/models/en_US-libritts_r-medium.pt.json")
 voice = json.load(open(model, encoding="utf-8"))["espeak"]["voice"]
-sounds = " ".join("".join(s) for s in phonemize_espeak(phrase, voice))
+lines = []
+for n, p in enumerate(spellings, 1):
+    sounds = " ".join("".join(s) for s in phonemize_espeak(p, voice))
+    which = ", ".join(f"{i:02d}" for i in range(n, count + 1, len(spellings)))
+    lines.append(f"- {p}: /{sounds}/ (samples {which})")
 with open(os.path.join(work, "sounds.txt"), "w", encoding="utf-8") as f:
-    f.write(sounds + "\n")
-print(f"'{phrase}' is read as: /{sounds}/")
+    f.write("\n".join(lines) + "\n")
+print("\n".join(lines))

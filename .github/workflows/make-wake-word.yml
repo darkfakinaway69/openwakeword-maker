@@ -5,9 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       phrase:
-        description: "Wake word or phrase (e.g. Hey Destroyer)"
+        description: "Wake word or phrase (e.g. Hey Destroyer). Several ways to spell it: put commas between (e.g. Hey Gladdos, Hey Glad oss)"
         required: true
         default: "Hey Destroyer"
+      ignore:
+        description: "Optional: don't wake up for these (commas between, e.g. Gladys, hey glad). Not used by listen"
+        required: false
+        default: ""
       size:
         description: "Training size (listen = only hear how it's said, ≈ 5 min; quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h)"
         type: choice
@@ -23,20 +27,31 @@ jobs:
     timeout-minutes: 355
     env:
       PHRASE_INPUT: ${{ inputs.phrase }}
+      IGNORE_INPUT: ${{ inputs.ignore }}
       SIZE: ${{ inputs.size }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Check the phrase
         run: |
-          phrase=$(printf '%s' "$PHRASE_INPUT" | tr '[:upper:]' '[:lower:]' | tr -c "a-z0-9' \n-" ' ' | tr -s ' ' | sed 's/^ //; s/ $//')
-          name=$(printf '%s' "$phrase" | sed "s/'//g; s/[^a-z0-9]\{1,\}/_/g; s/^_//; s/_$//")
+          norm() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -c "a-z0-9' \n-" ' ' | tr -s ' ' | sed 's/^ //; s/ $//'; }
+          list() {  # "Hey A, hey  B" -> "hey a, hey b" (empty parts dropped)
+            local out="" p n parts
+            IFS=',' read -ra parts <<< "$1"
+            for p in "${parts[@]}"; do n=$(norm "$p"); if [ -n "$n" ]; then out="${out:+$out, }$n"; fi; done
+            printf '%s' "$out"
+          }
+          phrase=$(list "$PHRASE_INPUT")
+          ignore=$(list "$IGNORE_INPUT")
+          name=$(printf '%s' "${phrase%%,*}" | sed "s/'//g; s/[^a-z0-9]\{1,\}/_/g; s/^_//; s/_$//")  # named after the first spelling
           if [ -z "$name" ]; then echo "::error::Type a phrase made of letters, e.g. Hey Destroyer"; exit 1; fi
           title=$(printf '%s' "$PHRASE_INPUT" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')
           echo "PHRASE=$phrase" >> "$GITHUB_ENV"
+          echo "IGNORE=$ignore" >> "$GITHUB_ENV"
           echo "TITLE=$title" >> "$GITHUB_ENV"
           echo "NAME=$name" >> "$GITHUB_ENV"
           echo "Phrase: $phrase  ->  $name.tflite"
+          if [ -n "$ignore" ]; then echo "Don't wake up for: $ignore"; fi
 
       - name: Check disk space (needs about 25 GB)
         run: |
@@ -73,10 +88,11 @@ jobs:
           {
             echo "Voice samples for **$TITLE** (nothing trained, no model)."
             echo
-            echo "Download the zip below and listen. Sounds right: run the same spelling with normal or best."
+            echo "Download the zip below and listen. Sounds right: run the same spelling(s) with normal or best."
             echo "Sounds wrong: type the phrase the way it sounds (e.g. Hey Gladdos) and listen again."
             echo
-            echo "Read as: /$(cat "$WORK/sounds.txt")/"
+            echo "Read as:"
+            cat "$WORK/sounds.txt"
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
           # the release's name doesn't show the phrase (owner); the files and notes still do
@@ -88,7 +104,7 @@ jobs:
 
       - name: Write training settings
         if: env.SIZE != 'listen'
-        run: $WORK/train-env/bin/python scripts/make_config.py "$WORK" "$PHRASE" "$NAME" "$SIZE"
+        run: $WORK/train-env/bin/python scripts/make_config.py "$WORK" "$PHRASE" "$NAME" "$SIZE" "$IGNORE"
 
       - name: 1/3 Make voice clips (Piper)
         if: env.SIZE != 'listen'
@@ -127,6 +143,7 @@ jobs:
           {
             echo "Wake word: **$TITLE** ($SIZE training)"
             echo
+            if [ -n "$IGNORE" ]; then echo "Taught not to wake up for: $IGNORE"; echo; fi
             cat "$WORK/output/report.txt"
             echo
             echo "Works with openWakeWord v0.5.1 melspectrogram.tflite and embedding_model.tflite."

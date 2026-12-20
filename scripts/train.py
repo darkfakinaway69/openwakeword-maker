@@ -46,6 +46,29 @@ def phones_for_word(word):
 
 pronouncing.phones_for_word = phones_for_word
 
+# "Don't wake up for" phrases (ignore_phrases in model.yml, written by make_config.py). openWakeWord's own
+# custom_negative_phrases are said only once each among thousands of sound-alikes, and its test clips take
+# the list's start, so they'd be all custom phrases. Instead every 5th sound-alike it makes is swapped
+# for one of these phrases (in turn), for both the training and the test clips.
+import yaml
+import openwakeword.data
+
+_config = yaml.safe_load(open(sys.argv[sys.argv.index("--training_config") + 1]))
+_ignore = _config.get("ignore_phrases") or []
+_adversarial = openwakeword.data.generate_adversarial_texts
+
+
+def generate_adversarial_texts(*args, **kwargs):
+    texts = _adversarial(*args, **kwargs)
+    if _ignore:
+        texts = [_ignore[(i // 5) % len(_ignore)] if i % 5 == 4 else t for i, t in enumerate(texts)]
+    return texts
+
+
+if _ignore:
+    openwakeword.data.generate_adversarial_texts = generate_adversarial_texts  # train.py imports it by name
+    print("Not waking up for:", ", ".join(_ignore))
+
 script = sys.argv[1]
 sys.argv = [script] + sys.argv[2:]
 try:
