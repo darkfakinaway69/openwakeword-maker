@@ -44,14 +44,21 @@ To try several spellings at once, put commas between them: `Hey Gladdos, Hey Gla
 4. When it's done, open **Releases** › **Wake word #…** and download `<phrase>.tflite` (e.g. `hey_destroyer.tflite`). The notes show how well it did.
 
 ## On GitHub, optional: train on your own voice
-Your recordings make the model extra good at hearing **you**. They're locked with a password, so nobody else can play them.
+Your recordings make the model extra good at hearing **you**. Easiest: use the **Windows app** (its **Record my voice** page, nothing to upload). On GitHub it's all clicks too, but your repo is public, so the recordings go up in a **password-protected** file:
 
-1. Record yourself saying the wake word **30–50 times** (any phone voice recorder). Vary it: normal, fast, tired, louder, quieter, in the car with the fan on. One file per saying, or one long recording with a short pause between each.
-2. In your copy of this repo on your PC, make a folder `my-voice` with a folder per wake word, named like the phrase: `my-voice\Hey Gladdos\`. Put the recordings in it.
-3. Run `tools\lock-my-voice.ps1` (right-click › **Run with PowerShell**) and pick a password. It makes `my-voice.locked` and saves the password as the **VOICE_PASSWORD** secret (or tells you to add it in **Settings › Secrets and variables › Actions**).
-4. Commit and push `my-voice.locked` (the `my-voice` folder itself never goes on GitHub). Then run **Step 2** as usual.
+1. **Record** yourself saying the wake word **30–50 times** (any phone voice recorder). Vary it: normal, fast, tired, louder, quieter, in the car with the fan on. One file per saying, or one long recording with a short pause between each.
+2. On your PC, put the recordings in a folder **named like the wake word**, e.g. `Hey Gladdos`.
+3. **Lock it** with the free [7-Zip](https://www.7-zip.org/): right-click the folder › **7-Zip › Add to archive…** › Archive format **7z** › type a **password** in both boxes › tick **Encrypt file names** › **OK**. You get `Hey Gladdos.7z`.
+4. **Upload it**: on your repo's GitHub page › **Add file › Upload files** › drop `Hey Gladdos.7z` in › **Commit changes**.
+5. **Tell GitHub the password** (once): your repo › **Settings › Secrets and variables › Actions › New repository secret** › Name `VOICE_PASSWORD`, Secret = your password › **Add secret**.
+6. Run **Step 2** as usual with that wake word.
 
-Each run only uses the folder that matches its phrase. About 1 in 5 recordings is kept aside to test it: the notes then say "heard you in X of Y". New recordings later? Add them to `my-voice` and run the lock script again.
+Notes:
+- Several wake words: one `.7z` per wake word, all with the **same password**. Each run only uses the one whose name matches its phrase.
+- About 1 in 5 recordings is kept aside to test it: the release notes then say "heard you in X of Y".
+- More recordings later? Make the `.7z` again and upload it with the same name (it replaces the old one).
+- A `.zip` with a password works too. Without a password the run warns you: anyone could download your voice.
+- Comfortable with Git? `tools\lock-my-voice.ps1` does steps 3 and 5 for you and makes `my-voice.locked` (commit and push it).
 
 ## Tips
 - 2–4 syllables work best ("Hey Destroyer" beats "Destroyer").

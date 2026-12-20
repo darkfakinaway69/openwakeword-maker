@@ -111,22 +111,41 @@ jobs:
         working-directory: ${{ env.WORK }}
         run: train-env/bin/python $GITHUB_WORKSPACE/scripts/train.py openwakeword/openwakeword/train.py --training_config model.yml --generate_clips
 
-      # my-voice.locked = your own recordings, locked by tools/lock-my-voice.ps1 (password in the VOICE_PASSWORD secret)
+      # Your own recordings (password in the VOICE_PASSWORD secret), either:
+      #  - *.7z / *.zip in the repo's top folder, made with 7-Zip and a password and uploaded in the browser
+      #    (each is unpacked into a folder named after the file, so "Hey Gladdos.7z" works even without a folder inside)
+      #  - my-voice.locked, made by tools/lock-my-voice.ps1
       - name: Add your own recordings
-        if: env.SIZE != 'listen' && hashFiles('my-voice.locked') != ''
+        if: env.SIZE != 'listen' && (hashFiles('*.7z', '*.zip') != '' || hashFiles('my-voice.locked') != '')
         env:
           VOICE_PASSWORD: ${{ secrets.VOICE_PASSWORD }}
         run: |
-          if [ -z "$VOICE_PASSWORD" ]; then
-            echo "::error::my-voice.locked is here but the VOICE_PASSWORD secret isn't (Settings › Secrets and variables › Actions)"; exit 1
-          fi
           command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg; }
+          command -v 7z >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq p7zip-full; }
           mkdir -p "$WORK/my-voice"
-          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:VOICE_PASSWORD -in my-voice.locked -out "$WORK/my-voice.tgz"; then
-            echo "::error::Couldn't unlock my-voice.locked: the VOICE_PASSWORD secret isn't the password it was locked with"; exit 1
+          shopt -s nullglob
+          for f in *.7z *.zip; do
+            dest="$WORK/my-voice/${f%.*}"
+            if 7z t -p'' "$f" >/dev/null 2>&1; then
+              echo "::warning::$f has no password, so anyone can download your voice from this public repo. Make it again with a password (see the README)."
+            elif [ -z "$VOICE_PASSWORD" ]; then
+              echo "::error::$f has a password but the VOICE_PASSWORD secret isn't set (Settings › Secrets and variables › Actions › New repository secret)"; exit 1
+            fi
+            if ! 7z x -y -p"$VOICE_PASSWORD" -o"$dest" "$f" >/dev/null; then
+              echo "::error::Couldn't open $f: the VOICE_PASSWORD secret isn't the password it was made with"; exit 1
+            fi
+            echo "Unpacked $f"
+          done
+          if [ -f my-voice.locked ]; then
+            if [ -z "$VOICE_PASSWORD" ]; then
+              echo "::error::my-voice.locked is here but the VOICE_PASSWORD secret isn't (Settings › Secrets and variables › Actions)"; exit 1
+            fi
+            if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:VOICE_PASSWORD -in my-voice.locked -out "$WORK/my-voice.tgz"; then
+              echo "::error::Couldn't unlock my-voice.locked: the VOICE_PASSWORD secret isn't the password it was locked with"; exit 1
+            fi
+            tar -xzf "$WORK/my-voice.tgz" -C "$WORK/my-voice"
+            rm "$WORK/my-voice.tgz"
           fi
-          tar -xzf "$WORK/my-voice.tgz" -C "$WORK/my-voice"
-          rm "$WORK/my-voice.tgz"
           $WORK/train-env/bin/python scripts/my_voice.py "$WORK/my-voice" "$PHRASE" "$WORK/output/$NAME" "$WORK/model.yml"
           rm -rf "$WORK/my-voice"
 
