@@ -21,6 +21,16 @@ To try several spellings at once, put commas between them: `Hey Gladdos, Hey Gla
 3. Pick a size: **normal** (≈ 1.5 hours) is fine, **best** (≈ 3 hours, a bigger model) wakes up more reliably, **quick** (≈ 20 min) is only for trying.
 4. When it's done, open **Releases** › **Wake word #…** and download `<phrase>.tflite` (e.g. `hey_destroyer.tflite`). The notes show how well it did.
 
+## Optional: train on your own voice
+Your recordings make the model extra good at hearing **you**. They're locked with a password, so nobody else can play them.
+
+1. Record yourself saying the wake word **30–50 times** (any phone voice recorder). Vary it: normal, fast, tired, louder, quieter, in the car with the fan on. One file per saying, or one long recording with a short pause between each.
+2. In your copy of this repo on your PC, make a folder `my-voice` with a folder per wake word, named like the phrase: `my-voice\Hey Gladdos\`. Put the recordings in it.
+3. Run `tools\lock-my-voice.ps1` (right-click › **Run with PowerShell**) and pick a password. It makes `my-voice.locked` and saves the password as the **VOICE_PASSWORD** secret (or tells you to add it in **Settings › Secrets and variables › Actions**).
+4. Commit and push `my-voice.locked` (the `my-voice` folder itself never goes on GitHub). Then run **Step 2** as usual.
+
+Each run only uses the folder that matches its phrase. About 1 in 5 recordings is kept aside to test it: the notes then say "heard you in X of Y". New recordings later? Add them to `my-voice` and run the lock script again.
+
 ## Tips
 - 2–4 syllables work best ("Hey Destroyer" beats "Destroyer").
 - Release names show only a number, not your phrase (the file names and notes still do).

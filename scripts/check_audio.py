@@ -65,6 +65,18 @@ heard, n_pos = rate_heard("positive_test")
 false, n_neg = rate_heard("negative_test")
 report = (f"Real-audio check (same steps as an app): woke up for {heard:.0%} of {n_pos} clean clips of the phrase, "
           f"and for {false:.0%} of {n_neg} sound-alike phrases.")
+
+# your own recordings kept aside by my_voice.py (never trained on), if there were any
+mine = sorted(glob.glob(os.path.join(out_dir, name, "my_voice_test", "*.wav")))
+count_file = os.path.join(out_dir, name, "my_voice_count.txt")
+if os.path.exists(count_file):
+    used = open(count_file).read().strip()
+    report += f"\nYour own recordings: trained with {used}"
+    if mine:
+        you = sum(best_score(c) >= 0.5 for c in mine)
+        report += f"; heard you in {you} of the {len(mine)} kept aside to test ({you / len(mine):.0%})."
+    else:
+        report += " (too few to keep some aside to test)."
 print(report)
 with open(os.path.join(out_dir, "report.txt"), "a") as f:
     f.write(report + "\n")

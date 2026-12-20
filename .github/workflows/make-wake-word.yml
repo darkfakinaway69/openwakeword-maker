@@ -111,6 +111,25 @@ jobs:
         working-directory: ${{ env.WORK }}
         run: train-env/bin/python $GITHUB_WORKSPACE/scripts/train.py openwakeword/openwakeword/train.py --training_config model.yml --generate_clips
 
+      # my-voice.locked = your own recordings, locked by tools/lock-my-voice.ps1 (password in the VOICE_PASSWORD secret)
+      - name: Add your own recordings
+        if: env.SIZE != 'listen' && hashFiles('my-voice.locked') != ''
+        env:
+          VOICE_PASSWORD: ${{ secrets.VOICE_PASSWORD }}
+        run: |
+          if [ -z "$VOICE_PASSWORD" ]; then
+            echo "::error::my-voice.locked is here but the VOICE_PASSWORD secret isn't (Settings › Secrets and variables › Actions)"; exit 1
+          fi
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg; }
+          mkdir -p "$WORK/my-voice"
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -pass env:VOICE_PASSWORD -in my-voice.locked -out "$WORK/my-voice.tgz"; then
+            echo "::error::Couldn't unlock my-voice.locked: the VOICE_PASSWORD secret isn't the password it was locked with"; exit 1
+          fi
+          tar -xzf "$WORK/my-voice.tgz" -C "$WORK/my-voice"
+          rm "$WORK/my-voice.tgz"
+          $WORK/train-env/bin/python scripts/my_voice.py "$WORK/my-voice" "$PHRASE" "$WORK/output/$NAME" "$WORK/model.yml"
+          rm -rf "$WORK/my-voice"
+
       - name: 2/3 Add noise and echo
         if: env.SIZE != 'listen'
         working-directory: ${{ env.WORK }}

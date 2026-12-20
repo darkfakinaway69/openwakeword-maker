@@ -1,4 +1,7 @@
 work/
+# your raw recordings: only the locked my-voice.locked goes on GitHub
+my-voice/
+*.tgz
 __pycache__/
 *.tflite
 *.onnx
