@@ -1,6 +1,6 @@
 """Writes the openWakeWord training settings for one phrase.
 
-Usage: make_config.py WORK_DIR "hey destroyer" hey_destroyer normal
+Usage: make_config.py WORK_DIR "hey destroyer[, other spelling]" hey_destroyer normal ["ignore this, and this"]
 """
 import os
 import sys
@@ -8,24 +8,37 @@ import sys
 import yaml
 
 work, phrase, name, quality = sys.argv[1:5]
+ignore_text = sys.argv[5] if len(sys.argv) > 5 else ""
 
-# clips of the phrase (and of sound-alikes) to make, validation clips, training steps, and how hard
-# a false wake-up is punished (openWakeWord's max_negative_weight). More clips teach the model more
-# ways the phrase can sound, so it wakes up more easily: the bigger sizes need a bigger penalty, or
-# they false-wake about 4x as often as quick (measured: 1500 everywhere gave 0.3 / 1.1 / 1.1 an hour).
-# (measured on GitHub's free 4-core machine: quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h in all)
+
+def split(text):
+    return [p.strip() for p in text.split(",") if p.strip()]
+
+
+# several spellings of the same wake word: the voices say each of them in turn, so the model learns them all
+spellings = split(phrase)
+# phrases it must not wake up for (scripts/train.py mixes them in with openWakeWord's own sound-alikes)
+ignore = [p for p in split(ignore_text) if p not in spellings]
+
+# clips of the phrase (and of sound-alikes) to make, validation clips, training steps, how hard a false
+# wake-up is punished (openWakeWord's max_negative_weight) and the model's layer size. More clips teach
+# the model more ways the phrase can sound, so it wakes up more easily: the bigger sizes need a bigger
+# penalty, or they false-wake about 4x as often as quick (measured: 1500 everywhere gave 0.3 / 1.1 / 1.1
+# an hour). best has twice the layer size (64), so it can learn more from its extra clips; the .tflite is
+# still tiny. (measured on GitHub's free 4-core machine: quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h in all)
 SIZES = {
-    "quick": (3000, 1000, 10000, 1500),      # for trying a phrase
-    "normal": (20000, 4000, 50000, 3000),    # openWakeWord's recommended minimum
-    "best": (50000, 5000, 100000, 3000),
+    "quick": (3000, 1000, 10000, 1500, 32),      # for trying a phrase
+    "normal": (20000, 4000, 50000, 3000, 32),    # openWakeWord's recommended minimum
+    "best": (50000, 5000, 100000, 3000, 64),
 }
-n_samples, n_val, steps, neg_weight = SIZES[quality]
+n_samples, n_val, steps, neg_weight, layer_size = SIZES[quality]
 
 config = yaml.safe_load(open(os.path.join(work, "openwakeword/examples/custom_model.yml")))
 config.update({
     "model_name": name,
-    "target_phrase": [phrase],
+    "target_phrase": spellings,
     "custom_negative_phrases": [],
+    "ignore_phrases": ignore,  # not an openWakeWord setting: read by scripts/train.py
     "n_samples": n_samples,
     "n_samples_val": n_val,
     "steps": steps,
@@ -42,7 +55,7 @@ config.update({
     "feature_data_files": {"ACAV100M_sample": os.path.join(work, "openwakeword_features_ACAV100M_2000_hrs_16bit.npy")},
     "batch_n_per_class": {"ACAV100M_sample": 1024, "adversarial_negative": 50, "positive": 50},
     "model_type": "dnn",
-    "layer_size": 32,
+    "layer_size": layer_size,
 })
 
 with open(os.path.join(work, "model.yml"), "w") as f:
