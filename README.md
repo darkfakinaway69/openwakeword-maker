@@ -10,7 +10,9 @@ Type a phrase, get a ready-to-use [openWakeWord](https://github.com/dscripka/ope
 
 Use it in place of openWakeWord's `hey_jarvis_v0.1.tflite`, with its v0.5.1 `melspectrogram.tflite` and `embedding_model.tflite`: input `[1, 16, 96]`, output `[1, 1]`, score 0.5 or more = wake word.
 
-Tips: 2–4 syllables work best ("Hey Destroyer" beats "Destroyer"). If a word sounds wrong in the samples, type it the way it sounds. The release notes show how well it did.
+Check the pronunciation first: pick size **listen** (≈ 5 min, nothing trained) and play `<phrase>-voice-samples.zip` from **Releases**. If it sounds wrong, type it the way it sounds (e.g. `Hey Gladdos`) and listen again; then run that spelling with normal or best.
+
+Tips: 2–4 syllables work best ("Hey Destroyer" beats "Destroyer"). The release notes show how well it did.
 
 ## License
 - This repo's code: Apache 2.0. It runs openWakeWord's training code (Apache 2.0, © David Scripka), downloaded at run time.

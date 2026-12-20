@@ -41,6 +41,8 @@ fi
   curl -sSfL --retry 5 -o piper-sample-generator/models/en_US-libritts_r-medium.pt $PIPER_MODEL
 
 # --- conversion environment -----------------------------------------------
+# (not needed when only making voice samples to listen to)
+if [ "${SIZE:-}" = listen ]; then echo "Setup done in $WORK (voice samples only)"; exit 0; fi
 uv venv -q -p 3.10 tf-env
 uv pip install -q -p tf-env/bin/python -r "$HERE/requirements-tf.txt"
 

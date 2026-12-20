@@ -9,9 +9,9 @@ on:
         required: true
         default: "Hey Destroyer"
       size:
-        description: "Training size (quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h)"
+        description: "Training size (listen = only hear how it's said, ≈ 5 min; quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h)"
         type: choice
-        options: [normal, quick, best]
+        options: [normal, quick, best, listen]
         default: normal
 
 permissions:
@@ -41,7 +41,8 @@ jobs:
       - name: Check disk space (needs about 25 GB)
         run: |
           free_gb() { echo $(( $(df --output=avail -k "$1" | tail -1) / 1048576 )); }
-          if [ "$(free_gb /)" -lt 40 ]; then  # make room only when needed (takes ~2 minutes)
+          need=25; if [ "$SIZE" = listen ]; then need=5; fi
+          if [ "$SIZE" != listen ] && [ "$(free_gb /)" -lt 40 ]; then  # make room only when needed (takes ~2 minutes)
             sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup
           fi
           # use the runner's second disk (/mnt) when it has more room
@@ -52,7 +53,7 @@ jobs:
           fi
           echo "WORK=$work" >> "$GITHUB_ENV"
           echo "Working in $work, $(free_gb "$work") GB free"
-          if [ "$(free_gb "$work")" -lt 25 ]; then echo "::error::Not enough disk space on this GitHub machine; please run it again"; exit 1; fi
+          if [ "$(free_gb "$work")" -lt "$need" ]; then echo "::error::Not enough disk space on this GitHub machine; please run it again"; exit 1; fi
 
       - uses: astral-sh/setup-uv@v10.4.2
         with:
@@ -61,31 +62,58 @@ jobs:
       - name: Install tools
         run: bash scripts/setup.sh
 
+      # listen: only a few voice clips, to check the pronunciation before a long training run
+      - name: Make voice samples to listen to
+        if: env.SIZE == 'listen'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $WORK/train-env/bin/python scripts/listen.py "$WORK" "$PHRASE" voice-samples 12
+          zip -qr "$NAME-voice-samples.zip" voice-samples
+          {
+            echo "Voice samples for **$TITLE** (nothing trained, no model)."
+            echo
+            echo "Download the zip below and listen. Sounds right: run the same spelling with normal or best."
+            echo "Sounds wrong: type the phrase the way it sounds (e.g. Hey Gladdos) and listen again."
+            echo
+            echo "Read as: /$(cat "$WORK/sounds.txt")/"
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$NAME-listen-$GITHUB_RUN_NUMBER" "$NAME-voice-samples.zip" --prerelease --title "Listen: $TITLE" --notes-file notes.md
+
       - name: Download training data (about 19 GB)
+        if: env.SIZE != 'listen'
         run: bash scripts/get_data.sh
 
       - name: Write training settings
+        if: env.SIZE != 'listen'
         run: $WORK/train-env/bin/python scripts/make_config.py "$WORK" "$PHRASE" "$NAME" "$SIZE"
 
       - name: 1/3 Make voice clips (Piper)
+        if: env.SIZE != 'listen'
         working-directory: ${{ env.WORK }}
         run: train-env/bin/python $GITHUB_WORKSPACE/scripts/train.py openwakeword/openwakeword/train.py --training_config model.yml --generate_clips
 
       - name: 2/3 Add noise and echo
+        if: env.SIZE != 'listen'
         working-directory: ${{ env.WORK }}
         run: train-env/bin/python $GITHUB_WORKSPACE/scripts/train.py openwakeword/openwakeword/train.py --training_config model.yml --augment_clips
 
       - name: 3/3 Train
+        if: env.SIZE != 'listen'
         working-directory: ${{ env.WORK }}
         run: train-env/bin/python $GITHUB_WORKSPACE/scripts/train.py openwakeword/openwakeword/train.py --training_config model.yml --train_model
 
       - name: Make the .tflite and check it
+        if: env.SIZE != 'listen'
         run: $WORK/tf-env/bin/python scripts/to_tflite.py "$WORK/output" "$NAME" "$WORK/validation_set_features.npy"
 
       - name: Test it with real audio
+        if: env.SIZE != 'listen'
         run: $WORK/tf-env/bin/python scripts/check_audio.py "$WORK/output" "$NAME" "$WORK/openwakeword/openwakeword/resources/models"
 
       - name: Publish
+        if: env.SIZE != 'listen'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -106,7 +134,7 @@ jobs:
           gh release create "$NAME-$GITHUB_RUN_NUMBER" "$NAME.tflite" "$NAME-voice-samples.zip" --title "$TITLE" --notes-file notes.md
 
       - name: Keep the model as a download too
-        if: always()
+        if: always() && env.SIZE != 'listen'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.NAME }}
