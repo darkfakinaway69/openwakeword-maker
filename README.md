@@ -2,17 +2,28 @@
 
 Type a phrase, get a ready-to-use [openWakeWord](https://github.com/dscripka/openWakeWord) wake word model (`.tflite`). No coding.
 
-## How
-1. Fork this repo, open **Actions** (first time: press the green button to turn them on) › **Make a wake word** › **Run workflow**.
-2. Type your phrase (e.g. `Hey Destroyer`), pick a size (normal is fine), press **Run workflow**.
-3. Wait (quick ≈ 20 min, normal ≈ 1.5 hours, best ≈ 3 hours on GitHub's free machine).
-4. Download `<phrase>.tflite` from **Releases** (e.g. `hey_destroyer.tflite`). The `<phrase>-voice-samples.zip` there lets you hear how it was said.
+## Before you start
+Fork this repo (**Fork** button, top right). In your fork open **Actions** and press the green button to turn them on (first time only).
 
-Use it in place of openWakeWord's `hey_jarvis_v0.1.tflite`, with its v0.5.1 `melspectrogram.tflite` and `embedding_model.tflite`: input `[1, 16, 96]`, output `[1, 1]`, score 0.5 or more = wake word.
+## Step 1: Listen first (≈ 5 min)
+Made-up voices learn your phrase, and they may say it differently from you. Check that first; a wrong one wastes hours.
 
-Check the pronunciation first: pick size **listen** (≈ 5 min, nothing trained) and play `<phrase>-voice-samples.zip` from **Releases**. If it sounds wrong, type it the way it sounds (e.g. `Hey Gladdos`) and listen again; then run that spelling with normal or best.
+1. **Actions** › **Make a wake word** › **Run workflow**.
+2. Type your phrase (e.g. `Hey Destroyer`), pick size **listen**, press **Run workflow**.
+3. When it's done, open **Releases** › **Listen #…** and download `<phrase>-voice-samples.zip`. Play the clips.
+4. Sounds wrong? Run it again with the phrase spelled the way it sounds (e.g. `Hey Gladdos` instead of `Hey GLaDOS`). Repeat until it sounds right.
 
-Tips: 2–4 syllables work best ("Hey Destroyer" beats "Destroyer"). The release notes show how well it did.
+## Step 2: Make the wake word
+1. **Run workflow** again with **exactly the spelling that sounded right**.
+2. Pick a size: **normal** (≈ 1.5 hours) is fine, **best** (≈ 3 hours) wakes up more reliably, **quick** (≈ 20 min) is only for trying.
+3. When it's done, open **Releases** › **Wake word #…** and download `<phrase>.tflite` (e.g. `hey_destroyer.tflite`). The notes show how well it did.
+
+## Tips
+- 2–4 syllables work best ("Hey Destroyer" beats "Destroyer").
+- Release names show only a number, not your phrase (the file names and notes still do).
+
+## For app makers
+Use the `.tflite` in place of openWakeWord's `hey_jarvis_v0.1.tflite`, with its v0.5.1 `melspectrogram.tflite` and `embedding_model.tflite`: input `[1, 16, 96]`, output `[1, 1]`, score 0.5 or more = wake word.
 
 ## License
 - This repo's code: Apache 2.0. It runs openWakeWord's training code (Apache 2.0, © David Scripka), downloaded at run time.
