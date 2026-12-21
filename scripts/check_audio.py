@@ -35,8 +35,14 @@ def run(i, x):
     return i.get_tensor(i.get_output_details()[0]["index"])
 
 
+mel_len = 0
+
+
 def best_score(path):
+    global mel_len
     rate, audio = scipy.io.wavfile.read(path)
+    if np.issubdtype(audio.dtype, np.floating):
+        audio = np.clip(audio, -1.0, 1.0) * 32767.0
     audio = audio.astype(np.float32)
     if audio.ndim > 1:
         audio = audio.mean(axis=1)
@@ -44,10 +50,16 @@ def best_score(path):
         g = gcd(16000, rate)
         audio = scipy.signal.resample_poly(audio, 16000 // g, rate // g)
     # 2 s of quiet before (fills the 16-embedding history), 0.5 s after
-    audio = np.concatenate([np.zeros(32000), audio, np.zeros(8000)]).astype(np.float32)[None]
-    mel.resize_tensor_input(0, list(audio.shape), strict=True)
-    mel.allocate_tensors()
-    spec = np.squeeze(run(mel, audio)) / 10 + 2                       # [mel frames, 32]
+    audio = np.concatenate([np.zeros(32000, dtype=np.float32), audio, np.zeros(8000, dtype=np.float32)])
+    # Bucket to multiples of 16000 samples (1 s) to avoid reallocating the mel interpreter on every clip
+    target_len = max(mel_len, ((len(audio) + 15999) // 16000) * 16000)
+    if target_len > mel_len:
+        mel.resize_tensor_input(0, [1, target_len], strict=True)
+        mel.allocate_tensors()
+        mel_len = target_len
+    if len(audio) < mel_len:
+        audio = np.pad(audio, (0, mel_len - len(audio)))
+    spec = np.squeeze(run(mel, audio[None])) / 10 + 2                  # [mel frames, 32]
     embeddings = [run(emb, spec[i:i + 76][None, :, :, None].astype(np.float32)).reshape(96)
                   for i in range(0, spec.shape[0] - 76 + 1, 8)]         # one every 80 ms
     embeddings = np.array(embeddings, dtype=np.float32)
@@ -70,13 +82,21 @@ report = (f"Real-audio check (same steps as an app): woke up for {heard:.0%} of 
 mine = sorted(glob.glob(os.path.join(out_dir, name, "my_voice_test", "*.wav")))
 count_file = os.path.join(out_dir, name, "my_voice_count.txt")
 if os.path.exists(count_file):
-    used = open(count_file).read().strip()
+    with open(count_file, encoding="utf-8") as f:
+        used = f.read().strip()
     report += f"\nYour own recordings: trained with {used}"
     if mine:
         you = sum(best_score(c) >= 0.5 for c in mine)
         report += f"; heard you in {you} of the {len(mine)} kept aside to test ({you / len(mine):.0%})."
     else:
         report += " (too few to keep some aside to test)."
+warnings = []
+if heard < 0.5:
+    warnings.append(f"Only woke up for {heard:.0%} of clean clips; try a clearer spelling or a larger size.")
+if false > 0.1:
+    warnings.append(f"Woke up for {false:.0%} of sound-alike phrases; consider adding them to 'Don't wake up for'.")
+if warnings:
+    report += "\n" + "\n".join(f"Warning: {w}" for w in warnings)
 print(report)
 with open(os.path.join(out_dir, "report.txt"), "a") as f:
     f.write(report + "\n")

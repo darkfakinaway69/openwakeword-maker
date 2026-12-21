@@ -12,6 +12,7 @@ Usage: my_voice.py VOICE_DIR "hey gladdos[, other spelling]" OUTPUT_DIR/MODEL_NA
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -31,18 +32,18 @@ def key(text):  # "Hey Gladdos" / "hey_gladdos" / "hey-gladdos" -> "hey_gladdos"
 
 
 wanted = {key(p) for p in phrase.split(",") if p.strip()}
-folder = None
+folders = []
 for root, dirs, _ in os.walk(voice_dir):
+    dirs.sort()
     for d in dirs:
         if key(d) in wanted:
-            folder = os.path.join(root, d)
-            break
-    if folder:
-        break
-if folder is None:
+            folders.append(os.path.join(root, d))
+if not folders:
     found = sorted({d for _, dirs, _ in os.walk(voice_dir) for d in dirs})
     print(f"No recordings for this wake word (folders found: {', '.join(found) or 'none'}); training without them.")
     sys.exit(0)
+if len(folders) > 1:
+    print(f"Found {len(folders)} matching recording folders; using all of them: {', '.join(os.path.basename(f) for f in folders)}")
 
 
 def load(path):  # any audio file -> 16 kHz mono float32, via ffmpeg
@@ -80,16 +81,17 @@ def sayings(audio):
 
 
 clips = []
-for name in sorted(os.listdir(folder)):
-    path = os.path.join(folder, name)
-    if name.startswith(".") or not os.path.isfile(path):
-        continue
-    try:
-        found = sayings(load(path))
-    except subprocess.CalledProcessError:
-        print(f"Skipped a file that isn't audio: {name}")
-        continue
-    clips.extend(found)
+for folder in folders:
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if name.startswith(".") or not os.path.isfile(path):
+            continue
+        try:
+            found = sayings(load(path))
+        except subprocess.CalledProcessError:
+            print(f"Skipped a file that isn't audio: {name}")
+            continue
+        clips.extend(found)
 if not clips:
     sys.exit("Your recordings folder for this wake word has no usable sayings (each should be 0.4-4 s of speech).")
 
@@ -98,7 +100,8 @@ order = rng.permutation(len(clips))
 test = [clips[i] for k, i in enumerate(order) if len(clips) >= 5 and k % 5 == 0]
 train = [clips[i] for k, i in enumerate(order) if not (len(clips) >= 5 and k % 5 == 0)]
 
-n_samples = yaml.safe_load(open(model_yml))["n_samples"]
+with open(model_yml, encoding="utf-8") as f:
+    n_samples = yaml.safe_load(f)["n_samples"]
 copies = int(min(MAX_COPIES, max(1, round(SHARE * n_samples / len(train)))))
 
 
@@ -106,11 +109,20 @@ def save(path, clip):
     scipy.io.wavfile.write(path, RATE, (clip * 32767).astype(np.int16))
 
 
+def link_or_copy(src, dst):
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
 train_dir = os.path.join(model_dir, "positive_train")
 os.makedirs(train_dir, exist_ok=True)
 for i, clip in enumerate(train):
-    for c in range(copies):
-        save(os.path.join(train_dir, f"my_voice_{i:03d}_{c:03d}.wav"), clip)
+    first = os.path.join(train_dir, f"my_voice_{i:03d}_000.wav")
+    save(first, clip)
+    for c in range(1, copies):
+        link_or_copy(first, os.path.join(train_dir, f"my_voice_{i:03d}_{c:03d}.wav"))
 test_dir = os.path.join(model_dir, "my_voice_test")
 os.makedirs(test_dir, exist_ok=True)
 for i, clip in enumerate(test):
@@ -121,4 +133,5 @@ with open(os.path.join(model_dir, "my_voice_count.txt"), "w") as f:
 print(f"Your recordings: {len(clips)} sayings found, {len(train)} used for training ({copies} copies each), "
       f"{len(test)} kept aside to test.")
 if len(clips) < 20:
-    print("::warning::Fewer than 20 sayings of the wake word in your recordings; 30-50 help much more.")
+    msg = "Fewer than 20 sayings of the wake word in your recordings; 30-50 help much more."
+    print(f"::warning::{msg}" if os.environ.get("GITHUB_ACTIONS") else f"Warning: {msg}")

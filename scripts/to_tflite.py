@@ -11,7 +11,8 @@ import onnxruntime as ort
 import tensorflow as tf
 
 out_dir, name, val_path = sys.argv[1:4]
-w = dict(np.load(os.path.join(out_dir, name + ".npz")))
+with np.load(os.path.join(out_dir, name + ".npz")) as data:
+    w = dict(data)
 onnx_path = os.path.join(out_dir, name + ".onnx")
 tflite_path = os.path.join(out_dir, name + ".tflite")
 

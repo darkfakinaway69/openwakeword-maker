@@ -6,6 +6,7 @@ import io
 import os
 import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from math import gcd
 
 import numpy as np
@@ -45,18 +46,25 @@ print("room echoes:", len(os.listdir(rir_dir)))
 bg_dir = os.path.join(work, "background")
 os.makedirs(bg_dir, exist_ok=True)
 done = os.path.join(work, "background.done")  # (outside the folder: training reads every file in it)
+def process_clip(item):
+    vid, cell = item
+    try:
+        audio, rate = soundfile.read(io.BytesIO(cell["bytes"]), dtype="float32")
+    except Exception as e:  # skip a broken clip
+        print("skipped", vid, e)
+        return
+    if len(audio) >= rate:  # at least 1 second
+        save16k(os.path.join(bg_dir, f"{vid}.wav"), audio, rate)
+
+
 if not os.path.exists(done):  # a cut-off download (the Windows app can be closed mid-way) starts again
+    workers = min(8, os.cpu_count() or 2)
     for part in AUDIOSET_PARTS:
         path = hf_hub_download("agkphysics/AudioSet", part, repo_type="dataset", local_dir=os.path.join(work, "audioset"))
         table = pq.read_table(path, columns=["video_id", "audio"])
-        for vid, cell in zip(table.column("video_id").to_pylist(), table.column("audio").to_pylist()):
-            try:
-                audio, rate = soundfile.read(io.BytesIO(cell["bytes"]), dtype="float32")
-            except Exception as e:  # skip a broken clip
-                print("skipped", vid, e)
-                continue
-            if len(audio) >= rate:  # at least 1 second
-                save16k(os.path.join(bg_dir, f"{vid}.wav"), audio, rate)
+        items = zip(table.column("video_id").to_pylist(), table.column("audio").to_pylist())
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(process_clip, items))
         os.remove(path)
     shutil.rmtree(os.path.join(work, "audioset"), ignore_errors=True)
     open(done, "w").close()

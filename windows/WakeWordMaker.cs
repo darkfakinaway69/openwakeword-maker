@@ -223,6 +223,15 @@ namespace WakeWordMaker
             return await Run("-d " + DistroName + " -u root --exec test -f " + linuxPath, null, 60000) == 0;  // the first call starts WSL's Linux, which takes a few seconds
         }
 
+        // checks .tools_ok, .data_ok, and WSL NVIDIA GPU in a single WSL call
+        public static async Task<bool[]> ProbeState()
+        {
+            string script = "test -f /root/wakeword/.tools_ok && echo T; test -f /root/wakeword/.data_ok && echo D; test -x /usr/lib/wsl/lib/nvidia-smi && /usr/lib/wsl/lib/nvidia-smi -L >/dev/null 2>&1 && echo G";
+            string outp = await Output("-d " + DistroName + " -u root --exec sh -c " + Quote(script));
+            var lines = new HashSet<string>(outp.Split('\n').Select(l => l.Trim()));
+            return new[] { lines.Contains("T"), lines.Contains("D"), lines.Contains("G") };
+        }
+
         // runs scripts/local.sh in its own session (so "stop" can end everything it started)
         public static Task<int> Job(Action<string> onLine, params string[] args)
         {
@@ -364,6 +373,7 @@ namespace WakeWordMaker
         // setup page
         readonly StackPanel setupRows = new StackPanel();
         readonly Button setupButton = Ui.Button("Set up everything", true);
+        readonly Button removeButton = Ui.Button("Remove", false);
         readonly TextBlock setupNote = Ui.Text("", 13);
 
         // make page
@@ -506,7 +516,12 @@ namespace WakeWordMaker
 
         void Log(string line)
         {
-            if (log.LineCount > 3000) log.Text = log.Text.Substring(log.Text.Length / 2);
+            const int MaxChars = 200000;
+            if (log.Text.Length > MaxChars)
+            {
+                int cut = log.Text.IndexOf('\n', log.Text.Length / 2);
+                log.Text = cut >= 0 ? log.Text.Substring(cut + 1) : "";
+            }
             log.AppendText(line + "\n");
             log.ScrollToEnd();
         }
@@ -554,10 +569,19 @@ namespace WakeWordMaker
                     if (tag == "STEP")
                     {
                         int sp2 = rest.IndexOf(' ');
-                        string[] nm = rest.Substring(0, sp2).Split('/');
-                        jobStep.Text = "Step " + rest.Substring(0, sp2) + ": " + rest.Substring(sp2 + 1);
-                        jobBar.IsIndeterminate = false;
-                        jobBar.Value = (double.Parse(nm[0]) - 1) / double.Parse(nm[1]);
+                        if (sp2 > 0)
+                        {
+                            string frac = rest.Substring(0, sp2);
+                            string[] nm = frac.Split('/');
+                            double cur, total;
+                            jobStep.Text = "Step " + frac + ": " + rest.Substring(sp2 + 1);
+                            if (nm.Length == 2 && double.TryParse(nm[0], out cur) && double.TryParse(nm[1], out total) && total > 0)
+                            {
+                                jobBar.IsIndeterminate = false;
+                                jobBar.Value = Math.Max(0, Math.Min(1, (cur - 1) / total));
+                            }
+                        }
+                        else if (rest.Length > 0) jobStep.Text = rest;
                     }
                     else if (tag == "ERROR") error = rest;
                     else if (tag == "INFO") Log("• " + rest);
@@ -597,7 +621,6 @@ namespace WakeWordMaker
             var rp = new StackPanel();
             rp.Children.Add(Ui.Text("Remove the maker's Ubuntu", 15, true));
             rp.Children.Add(Ui.Para("Frees the space the training tools and data use (about 30 GB). Your wake words and recordings in Documents\\Wake Word Maker stay."));
-            var removeButton = Ui.Button("Remove", false);
             removeButton.HorizontalAlignment = HorizontalAlignment.Left;
             removeButton.Margin = new Thickness(0, 10, 0, 0);
             removeButton.Click += async (s, e) => await RemoveDistro();
@@ -642,9 +665,20 @@ namespace WakeWordMaker
             if (setupRows.Children.Count == 0) setupNote.Text = "Checking this PC (a few seconds)…";
             wslOk = await Wsl.Installed();
             distroOk = wslOk && await Wsl.HasDistro();
-            toolsOk = distroOk && await Wsl.FileExists("/root/wakeword/.tools_ok");
-            dataOk = toolsOk && await Wsl.FileExists("/root/wakeword/.data_ok");
-            bool nvidia = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "nvidia-smi.exe"));
+            bool nvidia;
+            if (distroOk)
+            {
+                bool[] probe = await Wsl.ProbeState();
+                toolsOk = probe[0];
+                dataOk = toolsOk && probe[1];
+                nvidia = probe[2];
+            }
+            else
+            {
+                toolsOk = false;
+                dataOk = false;
+                nvidia = File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "nvidia-smi.exe"));
+            }
 
             setupRows.Children.Clear();
             SetupRow("Windows Subsystem for Linux (WSL)", "Windows' own Linux part: the training tools only run on Linux. Needs an admin 'Yes' and a restart.", wslOk);
@@ -795,6 +829,7 @@ namespace WakeWordMaker
             listenButton.IsEnabled = !busy && toolsOk;
             makeButton.IsEnabled = !busy && Ready;
             setupButton.IsEnabled = !busy && !Ready;
+            removeButton.IsEnabled = !busy && distroOk;
             recButton.IsEnabled = !busy || recPhase != 0;
         }
 
@@ -859,7 +894,7 @@ namespace WakeWordMaker
             rep.FontFamily = new FontFamily("Cascadia Mono, Consolas");
             rep.FontSize = 12;
             st.Children.Add(rep);
-            st.Children.Add(Ui.Hint("Copy the .tflite to the car and pick it in BYD Destroyer Assistant › Settings › Wake word model › Import file."));
+            st.Children.Add(Ui.Hint("Use the .tflite in place of openWakeWord's hey_jarvis_v0.1.tflite, with its v0.5.1 melspectrogram.tflite and embedding_model.tflite (score 0.5 or more = wake word)."));
             card.Child = st;
             results.Children.Add(card);
             string samples = Path.Combine(dir, "voice-samples");
@@ -978,6 +1013,11 @@ namespace WakeWordMaker
                     b.Margin = new Thickness(0, 0, 6, 6);
                     b.ToolTip = Path.GetFileName(f);
                     if (ext == ".wav") b.Click += (s, e) => Play(file);
+                    else b.Click += (s, e) =>
+                    {
+                        try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); }
+                        catch (Exception ex) { MessageBox.Show(this, "Couldn't play it: " + ex.Message, "Wake Word Maker"); }
+                    };
                     var menu = new ContextMenu();
                     var del = new MenuItem { Header = "Delete" };
                     del.Click += (s, e) => { File.Delete(file); LoadTakes(); };

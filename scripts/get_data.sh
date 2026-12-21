@@ -17,7 +17,23 @@ get() {  # url file
   mv "$2.part" "$2"
 }
 
+# Overlap the large 17.3 GB download with validation features and AudioSet resampling
+acav_pid=""
+cleanup() {
+  if [ -n "$acav_pid" ]; then kill "$acav_pid" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+
+if [ ! -s openwakeword_features_ACAV100M_2000_hrs_16bit.npy ]; then
+  get $FEATURES/openwakeword_features_ACAV100M_2000_hrs_16bit.npy openwakeword_features_ACAV100M_2000_hrs_16bit.npy &
+  acav_pid=$!
+fi
+
 get $FEATURES/validation_set_features.npy validation_set_features.npy
 train-env/bin/python "$HERE/background.py" "$WORK"
-get $FEATURES/openwakeword_features_ACAV100M_2000_hrs_16bit.npy openwakeword_features_ACAV100M_2000_hrs_16bit.npy
+
+if [ -n "$acav_pid" ]; then
+  wait "$acav_pid"
+  acav_pid=""
+fi
 ls -la "$WORK"

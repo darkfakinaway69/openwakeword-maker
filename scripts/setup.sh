@@ -31,8 +31,10 @@ fi
 uv pip install -q -p $TP --no-deps -e ./openwakeword
 mkdir -p openwakeword/openwakeword/resources/models
 for f in melspectrogram.onnx embedding_model.onnx melspectrogram.tflite embedding_model.tflite; do
-  curl -sSfL --retry 5 -o openwakeword/openwakeword/resources/models/$f $OWW_MODELS/$f
+  [ -s "openwakeword/openwakeword/resources/models/$f" ] ||
+    curl -sSfL --retry 5 -o "openwakeword/openwakeword/resources/models/$f" "$OWW_MODELS/$f" &
 done
+wait
 
 # Piper sample generator (the version openWakeWord's train.py expects)
 if [ ! -d piper-sample-generator ]; then
@@ -40,6 +42,9 @@ if [ ! -d piper-sample-generator ]; then
 fi
 [ -s piper-sample-generator/models/en_US-libritts_r-medium.pt ] ||
   curl -sSfL --retry 5 -o piper-sample-generator/models/en_US-libritts_r-medium.pt $PIPER_MODEL
+
+# Pre-download NLTK data used by g2p_en so out-of-vocabulary words work offline
+$TP -c "import nltk; nltk.download('averaged_perceptron_tagger', quiet=True); nltk.download('cmudict', quiet=True)"
 
 # --- conversion environment -----------------------------------------------
 # (not needed when only making voice samples to listen to)
