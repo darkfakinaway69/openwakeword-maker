@@ -5,6 +5,8 @@ so to_tflite.py rebuilds the same small network from these weights and converts 
 
 Usage: train.py OPENWAKEWORD_TRAIN_PY --training_config model.yml [--generate_clips] [--augment_clips] [--train_model]
 """
+import os
+from pathlib import Path
 import runpy
 import sys
 
@@ -15,8 +17,9 @@ _export = torch.onnx.export
 
 
 def export(model, args, f, *rest, **kwargs):
-    weights = {k: v.detach().cpu().numpy() for k, v in model.state_dict().items()}
-    np.savez(str(f)[: -len(".onnx")] + ".npz", **weights)
+    if isinstance(f, (str, os.PathLike)):
+        weights = {k: v.detach().cpu().numpy() for k, v in model.state_dict().items()}
+        np.savez(Path(f).with_suffix(".npz"), **weights)
     return _export(model, args, f, *rest, **kwargs)
 
 
@@ -53,7 +56,8 @@ pronouncing.phones_for_word = phones_for_word
 import yaml
 import openwakeword.data
 
-_config = yaml.safe_load(open(sys.argv[sys.argv.index("--training_config") + 1]))
+with open(sys.argv[sys.argv.index("--training_config") + 1], encoding="utf-8") as _f:
+    _config = yaml.safe_load(_f)
 _ignore = _config.get("ignore_phrases") or []
 _adversarial = openwakeword.data.generate_adversarial_texts
 

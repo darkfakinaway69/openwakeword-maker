@@ -26,7 +26,8 @@ generate_samples(
 
 # how the voices read the phrase (the same espeak sounds the voice model is given)
 model = os.path.join(work, "piper-sample-generator/models/en_US-libritts_r-medium.pt.json")
-voice = json.load(open(model, encoding="utf-8"))["espeak"]["voice"]
+with open(model, encoding="utf-8") as f:
+    voice = json.load(f)["espeak"]["voice"]
 lines = []
 for n, p in enumerate(spellings, 1):
     sounds = " ".join("".join(s) for s in phonemize_espeak(p, voice))

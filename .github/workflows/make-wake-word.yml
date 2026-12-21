@@ -72,7 +72,21 @@ jobs:
 
       - uses: astral-sh/setup-uv@v10.4.2
         with:
-          enable-cache: false
+          enable-cache: true
+          cache-dependency-glob: scripts/requirements-*.txt
+
+      - name: Cache static training assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.WORK }}/openwakeword
+            ${{ env.WORK }}/piper-sample-generator
+            ${{ env.WORK }}/mit_rirs
+            ${{ env.WORK }}/background
+            ${{ env.WORK }}/background.done
+            ${{ env.WORK }}/validation_set_features.npy
+          key: oww-assets-v1-${{ hashFiles('scripts/setup.sh', 'scripts/background.py') }}
+          restore-keys: oww-assets-v1-
 
       - name: Install tools
         run: bash scripts/setup.sh
@@ -175,8 +189,13 @@ jobs:
           cp "$WORK/output/$NAME.tflite" "$NAME.tflite"
           # a few of the made-up voices saying the phrase, to check the pronunciation
           mkdir voice-samples
-          ls "$WORK/output/$NAME/positive_test"/*.wav | head -12 | while read -r f; do cp "$f" voice-samples/; done
-          (cd voice-samples && n=1 && for f in *.wav; do mv "$f" "$(printf 'sample_%02d.wav' $n)"; n=$((n+1)); done)
+          n=1
+          for f in "$WORK/output/$NAME/positive_test"/*.wav; do
+            [ -e "$f" ] || break
+            cp "$f" "voice-samples/$(printf 'sample_%02d.wav' "$n")"
+            n=$((n + 1))
+            [ "$n" -gt 12 ] && break
+          done
           zip -qr "$NAME-voice-samples.zip" voice-samples
           {
             echo "Wake word: **$TITLE** ($SIZE training)"

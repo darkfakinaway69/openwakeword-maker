@@ -37,8 +37,15 @@ if (-not (Test-Path $openssl)) { Write-Host 'openssl not found: install Git for 
 
 $p1 = Read-Host 'Password to lock them with' -AsSecureString
 $p2 = Read-Host 'Same password again' -AsSecureString
-$plain1 = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($p1))
-$plain2 = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($p2))
+$b1 = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($p1)
+$b2 = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($p2)
+try {
+    $plain1 = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b1)
+    $plain2 = [Runtime.InteropServices.Marshal]::PtrToStringAuto($b2)
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b1)
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b2)
+}
 if ($plain1 -ne $plain2 -or $plain1.Length -lt 8) {
     Write-Host 'The passwords differ or are shorter than 8 characters. Nothing was locked.'
     exit 1
@@ -55,7 +62,7 @@ try {
 
     $gh = Get-Command gh -ErrorAction SilentlyContinue
     if ($gh) {
-        & gh secret set VOICE_PASSWORD --body $plain1 --repo (& git -C $repo remote get-url origin)
+        $plain1 | & gh secret set VOICE_PASSWORD --repo (& git -C $repo remote get-url origin)
         if ($LASTEXITCODE -eq 0) { Write-Host 'Saved the password as the VOICE_PASSWORD secret.' }
         else { Write-Host 'Could not save the secret: add VOICE_PASSWORD yourself (repo Settings > Secrets and variables > Actions).' }
     } else {

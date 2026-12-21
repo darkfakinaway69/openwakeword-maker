@@ -66,6 +66,8 @@ setup)
 data)
   need_tools
   step 1/1 "Downloading the training data (about 19 GB; it carries on where it stopped)"
+  watcher=""
+  trap 'if [ -n "$watcher" ]; then kill "$watcher" 2>/dev/null || true; fi' EXIT
   (while sleep 5; do
      echo "##SIZE $(du -sb --exclude=train-env --exclude=tf-env --exclude=openwakeword --exclude=piper-sample-generator \
        --exclude=output "$WORK" 2>/dev/null | cut -f1)"
@@ -73,6 +75,8 @@ data)
   watcher=$!
   bash "$HERE/get_data.sh"
   kill "$watcher" 2>/dev/null || true
+  watcher=""
+  trap - EXIT
   touch "$WORK/.data_ok"
   echo "##INFO Training data downloaded."
   ;;
@@ -105,6 +109,9 @@ train)
   rm -rf "output/$name" model.yml output/report.txt   # a fresh start: openWakeWord reuses clips it finds
   OWW="$HERE/train.py openwakeword/openwakeword/train.py --training_config model.yml"
 
+  if [ -x /usr/lib/wsl/lib/nvidia-smi ] && /usr/lib/wsl/lib/nvidia-smi -L >/dev/null 2>&1; then
+    export TTS_BATCH_SIZE=150
+  fi
   step 1/7 "Writing the training settings"
   train-env/bin/python "$HERE/make_config.py" "$WORK" "$phrase" "$name" "$size" "$ignore"
   step 2/7 "Making voice clips of the phrase and of sound-alikes"
@@ -126,8 +133,13 @@ train)
 
   mkdir -p "$out/voice-samples"
   cp "output/$name.tflite" "$out/"
-  ls "output/$name/positive_test"/*.wav | head -12 | while read -r f; do cp "$f" "$out/voice-samples/"; done
-  (cd "$out/voice-samples" && n=1 && for f in *.wav; do mv "$f" "$(printf 'sample_%02d.wav' $n)"; n=$((n+1)); done)
+  n=1
+  for f in "output/$name/positive_test"/*.wav; do
+    [ -e "$f" ] || break
+    cp "$f" "$out/voice-samples/$(printf 'sample_%02d.wav' "$n")"
+    n=$((n + 1))
+    [ "$n" -gt 12 ] && break
+  done
   {
     echo "Wake word: $phrase ($size training)"
     if [ -n "$ignore" ]; then echo "Taught not to wake up for: $ignore"; fi

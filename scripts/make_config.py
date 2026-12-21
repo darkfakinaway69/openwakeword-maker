@@ -33,7 +33,9 @@ SIZES = {
 }
 n_samples, n_val, steps, neg_weight, layer_size = SIZES[quality]
 
-config = yaml.safe_load(open(os.path.join(work, "openwakeword/examples/custom_model.yml")))
+tts_batch_size = int(os.environ.get("TTS_BATCH_SIZE", "50"))
+with open(os.path.join(work, "openwakeword/examples/custom_model.yml"), encoding="utf-8") as f:
+    config = yaml.safe_load(f)
 config.update({
     "model_name": name,
     "target_phrase": spellings,
@@ -44,7 +46,7 @@ config.update({
     "steps": steps,
     "max_negative_weight": neg_weight,
     "target_false_positives_per_hour": 0.2,
-    "tts_batch_size": 50,
+    "tts_batch_size": tts_batch_size,
     "augmentation_rounds": 1,
     "piper_sample_generator_path": os.path.join(work, "piper-sample-generator"),
     "output_dir": os.path.join(work, "output"),
