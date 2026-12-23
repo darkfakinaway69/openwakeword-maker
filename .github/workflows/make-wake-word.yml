@@ -9,11 +9,11 @@ on:
         required: true
         default: "Hey Destroyer"
       ignore:
-        description: "Optional: don't wake up for these (commas between, e.g. Gladys, hey glad). Not used by listen"
+        description: "Optional: don't wake up for these (commas between, e.g. Gladys, hey glad). Listen suggests some, and tests yours if the phrase already has a model"
         required: false
         default: ""
       size:
-        description: "Training size (listen = only hear how it's said, ≈ 5 min; quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h)"
+        description: "Training size (listen = hear how it's said and what could wake it by mistake, ≈ 10 min; quick ≈ 20 min, normal ≈ 1.5 h, best ≈ 3 h)"
         type: choice
         options: [normal, quick, best, listen]
         default: normal
@@ -98,6 +98,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $WORK/train-env/bin/python scripts/listen.py "$WORK" "$PHRASE" voice-samples 12
+
+          # what could wake it up by mistake: tested with the newest model of this phrase in Releases, or predicted
+          model=""
+          tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name | startswith("wake-word-")) | select(any(.assets[]; .name == env.NAME + ".tflite")) | .tag_name' | head -n 1) || tag=""
+          if [ -n "$tag" ] && gh release download "$tag" -p "$NAME.tflite" -D "$WORK/old-model" --clobber; then
+            model="$WORK/old-model/$NAME.tflite"
+            echo "Testing with $NAME.tflite from $tag"
+          fi
+          if ! $WORK/train-env/bin/python scripts/soundalikes.py "$WORK" "$PHRASE" voice-samples "$WORK/soundalikes.md" --model "$model" --also "$IGNORE"; then
+            echo "::warning::Couldn't look for words that wake it up by mistake; the voice samples are fine"
+            echo "Couldn't look for words that wake it up by mistake this time." > "$WORK/soundalikes.md"
+          fi
+
           zip -qr "$NAME-voice-samples.zip" voice-samples
           {
             echo "Voice samples for **$TITLE** (nothing trained, no model)."
@@ -107,6 +120,8 @@ jobs:
             echo
             echo "Read as:"
             cat "$WORK/sounds.txt"
+            echo
+            cat "$WORK/soundalikes.md"
           } > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
           # the release's name doesn't show the phrase (owner); the files and notes still do

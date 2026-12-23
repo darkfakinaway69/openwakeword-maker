@@ -48,7 +48,11 @@ $TP -c "import nltk; nltk.download('averaged_perceptron_tagger', quiet=True); nl
 
 # --- conversion environment -----------------------------------------------
 # (not needed when only making voice samples to listen to)
-if [ "${SIZE:-}" = listen ]; then echo "Setup done in $WORK (voice samples only)"; exit 0; fi
+if [ "${SIZE:-}" = listen ]; then
+  uv pip install -q -p $TP -c torch-pins.txt -r "$HERE/requirements-listen.txt"
+  echo "Setup done in $WORK (voice samples only)"
+  exit 0
+fi
 uv venv -q --allow-existing -p 3.10 tf-env
 uv pip install -q -p tf-env/bin/python -r "$HERE/requirements-tf.txt"
 
