@@ -57,7 +57,7 @@ def process_clip(item):
         save16k(os.path.join(bg_dir, f"{vid}.wav"), audio, rate)
 
 
-if not os.path.exists(done):  # a cut-off download (the Windows app can be closed mid-way) starts again
+if not os.path.exists(done):  # a cut-off download starts again
     workers = min(8, os.cpu_count() or 2)
     for part in AUDIOSET_PARTS:
         path = hf_hub_download("agkphysics/AudioSet", part, repo_type="dataset", local_dir=os.path.join(work, "audioset"))
