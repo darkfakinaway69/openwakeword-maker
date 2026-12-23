@@ -2,6 +2,8 @@
 
 Type a phrase, get a ready-to-use [openWakeWord](https://github.com/dscripka/openWakeWord) wake word model (`.tflite`). Runs entirely on GitHub Actions—no coding or local setup needed.
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/darkfakinaway69)
+
 ## Before you start
 Fork this repo (**Fork** button, top right). In your fork open **Actions** and press the green button to turn them on (first time only).
 
