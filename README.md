@@ -8,9 +8,9 @@ Type a phrase and get an [openWakeWord](https://github.com/dscripka/openWakeWord
 
 1. **Fork** this repo. In your fork, open **Actions** and turn them on.
 2. **Listen first (about 10 minutes):** **Actions → Make a wake word → Run workflow**, type your phrase and pick **listen**.
-3. Open **Releases → Listen #…**, download the voice samples and play them. Sounds wrong? Run it again, spelled the way it sounds (`Hey Gladdos` instead of `Hey GLaDOS`).
+3. Open **Releases → Listen: your phrase**, download the voice samples and play them. Sounds wrong? Run it again, spelled the way it sounds (`Hey Gladdos` instead of `Hey GLaDOS`).
 4. **Make it:** run it again with the spelling that sounded right, and pick a size.
-5. Open **Releases → Wake word #…** and download the `.tflite`.
+5. Open **Releases → Wake word: your phrase** and download the `.tflite`.
 
 | Size | Time | |
 |---|---|---|
@@ -22,7 +22,8 @@ Type a phrase and get an [openWakeWord](https://github.com/dscripka/openWakeWord
 
 - 2 to 4 syllables work best: "Hey Destroyer" beats "Destroyer".
 - Several spellings sounded right? Use them all, with commas between.
-- Wakes up by mistake? The Listen release lists similar words. Copy them into **Don't wake up for** and make it again.
+- Doesn't always hear you? The Listen release suggests phrases that sound just like your wake word. Copy them into **Wake word** and make it again.
+- Wakes up by mistake? The Listen release also lists similar words. Copy them into **Don't wake up for** and make it again.
 
 <details>
 <summary><b>Train it on your own voice</b></summary>

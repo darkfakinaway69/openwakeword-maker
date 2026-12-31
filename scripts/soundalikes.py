@@ -1,9 +1,10 @@
-"""Finds everyday words and phrases that could wake a wake word up by mistake, to put in "Don't wake up for".
+"""Finds what sounds like a wake word: phrases so close that they are better added to the wake word itself, and
+everyday words and phrases that could wake it up by mistake, to put in "Don't wake up for".
 
 1. Predicts: writes the phrase as sounds (the same espeak sounds the voices are given) and looks for common
    English words, alone or in a row, that sound close to it.
 2. Tests, when a finished model of the phrase is given: made-up voices say the predicted phrases, and the model
-   listens to them the way an app does. Without a model the list stays a prediction.
+   listens to them the way an app does. Without a model the lists stay a prediction.
 
 Usage: soundalikes.py WORK_DIR "hey destroyer" OUT_DIR NOTES.md [--model hey_destroyer.tflite] [--also "gladys, hey glad"]
 """
@@ -22,7 +23,10 @@ VOICES = 6        # ...and how many voices say each of them
 SHOWN = 20        # most phrases in the list
 SUGGESTED = 8     # phrases in the ready-to-paste line (few, so each gets enough training clips)
 CLIPS = 10        # phrases put in the download to listen to
-TOO_CLOSE = 0.6   # phrases closer than this can't be told apart from the wake word: teaching them would harm it
+TOO_CLOSE = 0.6   # phrases closer than this can't be told apart from the wake word: teaching it to ignore them would
+                  # harm it, so they are suggested as other ways to say it
+ALIKE = 10        # most of those in the list
+WAYS = 5          # ways to say it in the ready-to-paste line, with the ones typed: they share the training clips
 
 # --- how different two sounds are (0 = the same, about 1 = nothing alike) ---
 # vowels: (how open the mouth is, how far back the tongue is, rounded lips), each 0..1
@@ -133,11 +137,22 @@ def predict(target, words, table, lengths, commonness, swaps, skips):
     return found
 
 
-def varied(ranked, count, most=3):
-    """The first `count` phrases, without filling the list with the same word over and over."""
+def distance(a, b, swaps, skips):
+    """How different two phrases sound, from start to end."""
+    row = np.concatenate([[0], np.cumsum(skips[b])])
+    for s in a:
+        new = [row[0] + skips[s]]
+        for j, t in enumerate(b, 1):
+            new.append(min(row[j] + skips[s], new[-1] + skips[t], row[j - 1] + swaps[s, t]))
+        row = new
+    return float(row[-1])
+
+
+def varied(ranked, count, most=3, free=()):
+    """The first `count` phrases, without filling the list with the same word over and over (`free`: words that may)."""
     seen, out = {}, []
     for text in ranked:
-        words = [w for w in text.split() if len(w) > 3] or [text]
+        words = [w for w in text.split() if len(w) > 3 and w not in free] or [text]
         if all(seen.get(w, 0) < most for w in words):
             out.append(text)
             for w in words:
@@ -191,7 +206,8 @@ class Listener:
 
 
 def candidates(spellings, say):
-    """Sound-alikes of all spellings, most likely first."""
+    """Sound-alikes of all spellings, most likely first: (too close to tell apart, the others, and a function that says
+    whether a phrase is too close to any of these)."""
     from pronouncing import phones_for_word
     from wordfreq import top_n_list, zipf_frequency
     words, sounds = [], []
@@ -209,19 +225,31 @@ def candidates(spellings, say):
     swaps = np.array([[swap(a, b) if a and b else 0 for b in SOUNDS] for a in SOUNDS], dtype=np.float32)
 
     found, close = {}, set()
-    for spelling in spellings:
-        target = np.array(sounds_of(spelling, say), dtype=int)
-        if not len(target):
-            continue
+    targets = [t for t in (np.array(sounds_of(s, say), dtype=int) for s in spellings) if len(t)]
+    for target in targets:
         for text, (rank, dist) in predict(target, words, table, lengths, commonness, swaps, skips).items():
             if dist < TOO_CLOSE:
                 close.add(text)
             found[text] = min(found.get(text, 9e9), rank / len(target))
-    out = {}   # of phrases that sound the same (two, too), only the likeliest
-    for t in sorted(found, key=found.get)[:3000]:
-        if t not in close and not any(f" {s} " in f" {t} " for s in spellings):
-            out.setdefault(tuple(sounds_of(t, say)), t)
-    return list(out.values())
+    ranked = [t for t in sorted(found, key=found.get) if not any(f" {s} " in f" {t} " for s in spellings)]
+    # of phrases that sound the same (two, too), only the likeliest
+    alike, out, how_far = {}, {}, {}
+    same = {tuple(t) for t in targets}   # the voices would say these just like the wake word: nothing new to learn
+    for t in [t for t in ranked if t in close][:1000]:
+        s = tuple(sounds_of(t, say))   # in a row, words can sound different than alone
+        far = min(distance(s, target, swaps, skips) for target in targets)
+        if s and s not in same and far < TOO_CLOSE and s not in alike:
+            alike[s] = t
+            how_far[t] = far + found[t] * min(map(len, targets))   # here it matters more how close it is than how common
+    for t in ranked[:3000]:
+        s = tuple(sounds_of(t, say))
+        if t not in close and s not in same and s not in alike:
+            out.setdefault(s, t)
+
+    def too_close(text, others):
+        return any(distance(sounds_of(text, say), sounds_of(o, say), swaps, skips) < TOO_CLOSE for o in others)
+
+    return sorted(how_far, key=how_far.get), list(out.values()), too_close
 
 
 def parts(spellings):
@@ -235,6 +263,29 @@ def parts(spellings):
     return [t for t in out if t not in spellings]
 
 
+def wake_word_lines(spellings, alike, heard, add):
+    """The part of the notes about phrases to add to the wake word. `heard`: how many voices the model woke up for.
+    `add`: the ones for the ready-to-paste line."""
+    lines = ["### What sounds just like it", ""]
+    if not alike:
+        return lines + ["No other common words sound close enough to add to the wake word."]
+    lines += ["So close that it can hardly be told apart. Said fast or with an accent, your wake word can sound like this, "
+              "so adding some of these can help it hear you.", ""]
+    if heard:
+        lines += ["| Phrase | Your newest model hears it |", "|---|---|"]
+        lines += [f"| {t} | {heard[t]} of {VOICES} voices |" for t in alike]
+    else:
+        lines += [f"- {t}" for t in alike]
+    if add:
+        lines += ["", "To add the likeliest ones, copy this into **Wake word** when you make it (take out anything you say in "
+                  "everyday talk, because it will wake up for all of these):", "", "```", ", ".join(spellings + add), "```"]
+    elif heard and min(heard.values()) == VOICES:
+        lines += ["", "It hears all of these already, so there is nothing to add."]
+    else:
+        lines += ["", f"You already have {len(spellings)} ways to say it. More would leave too few training clips for each."]
+    return lines
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("work")
@@ -243,6 +294,7 @@ def main():
     p.add_argument("notes")
     p.add_argument("--model", default="")
     p.add_argument("--also", default="", help="phrases to test as well (what was typed in Don't wake up for)")
+    p.add_argument("--typed", default="", help="the phrase with its capitals, for the line to copy")
     a = p.parse_args()
 
     def split(text):
@@ -251,22 +303,28 @@ def main():
     from piper_phonemize import phonemize_espeak
     spellings = split(a.phrase)
     also = [t for t in dict.fromkeys(split(a.also)) if t not in spellings]
-    ranked = [t for t in candidates(spellings, lambda t: phonemize_espeak(t, "en-us")) if t not in also]
+    alike, ranked, too_close = candidates(spellings, lambda t: phonemize_espeak(t, "en-us"))
+    ranked = [t for t in ranked if t not in also]
+    alike = varied([t for t in alike if not too_close(t, also)], ALIKE, most=2, free={w for s in spellings for w in s.split()})
     clips = os.path.join(a.work, "soundalike-clips")
     shutil.rmtree(clips, ignore_errors=True)
     lines = ["### What could wake it up by mistake", ""]
+    heard = {}
 
     if a.model:
-        texts = list(dict.fromkeys(also + parts(spellings) + varied(ranked, TESTED, most=8)))
+        alike = [t for t in alike if t not in parts(spellings)]
+        tested = list(dict.fromkeys(also + parts(spellings) + varied(ranked, TESTED, most=8)))
+        texts = tested + alike
         listener = Listener(a.work, a.model)
         make_clips(a.work, texts, clips, VOICES)
         scores = np.array([[listener.best_score(os.path.join(clips, f"{i}_{v}.wav")) for v in range(VOICES)]
                            for i in range(len(texts))])
         woke = (scores >= .5).sum(1)
-        order = sorted(range(len(texts)), key=lambda i: (-woke[i], i))   # then the likeliest to be said
+        heard = {t: int(woke[texts.index(t)]) for t in alike}
+        order = sorted(range(len(tested)), key=lambda i: (-woke[i], i))   # then the likeliest to be said
         guilty = [i for i in order if woke[i]]
         shown = varied([texts[i] for i in guilty], SHOWN)
-        lines += [f"Tested with your newest model of this phrase: {VOICES} made-up voices said {len(texts)} phrases that "
+        lines += [f"Tested with your newest model of this phrase: {VOICES} made-up voices said {len(tested)} phrases that "
                   f"sound close, and {len(guilty)} of them woke it up at least once.", ""]
         if shown:
             lines += ["| Phrase | Woke it up |", "|---|---|"]
@@ -274,30 +332,42 @@ def main():
             lines.append("")
         for t in also:
             lines.append(f"- You typed **{t}**: woke it up for {woke[texts.index(t)]} of {VOICES} voices.")
-        suggested = varied(shown, SUGGESTED, most=2)
-        best_voice = {t: int(scores[texts.index(t)].argmax()) for t in shown}
+        best_voice = {t: int(scores[texts.index(t)].argmax()) for t in shown + alike}
     else:
         shown = varied(ranked, SHOWN)
-        texts = shown
-        make_clips(a.work, shown[:CLIPS], clips, 1)
+        texts = shown[:CLIPS] + alike
+        if texts:
+            make_clips(a.work, texts, clips, 1)
         lines += ["Predicted from how the phrase sounds, closest first. This is a guess, not a test: there is no finished "
                   "model of this phrase yet. Make one, then run listen again with the same spelling to test it for real.", ""]
         lines += [f"- {t}" for t in shown]
-        suggested = varied(shown, SUGGESTED, most=2)
-        best_voice = {t: 0 for t in shown}
+        best_voice = {t: 0 for t in shown + alike}
 
+    def keep_clips(phrases, name):
+        folder = os.path.join(a.out, name)
+        os.makedirs(folder, exist_ok=True)
+        for n, t in enumerate(phrases, 1):
+            shutil.copy(os.path.join(clips, f"{texts.index(t)}_{best_voice[t]}.wav"),
+                        os.path.join(folder, f"{n:02d}_{t.replace(' ', '_')}.wav"))
+
+    missed = [t for t in alike if heard.get(t, 0) < VOICES]
+    add = missed[:max(0, WAYS - len(spellings))]
+    # never both "wake up for halo bot" and "don't wake up for halo but"
+    suggested = varied([t for t in shown if not too_close(t, add)], SUGGESTED, most=2)
     if suggested:
         lines += ["", "To teach it to ignore the likeliest ones, copy this into **Don't wake up for** when you make the wake "
                   "word (take out anything you'd say to wake it up):", "", "```", ", ".join(suggested), "```"]
-        folder = os.path.join(a.out, "might-wake-it-up")
-        os.makedirs(folder, exist_ok=True)
-        for n, t in enumerate(shown[:CLIPS], 1):
-            shutil.copy(os.path.join(clips, f"{texts.index(t)}_{best_voice[t]}.wav"),
-                        os.path.join(folder, f"{n:02d}_{t.replace(' ', '_')}.wav"))
+        keep_clips(shown[:CLIPS], "might-wake-it-up")
+    elif shown:
+        keep_clips(shown[:CLIPS], "might-wake-it-up")
+        lines += ["", "All of these are very close to what you can add to the wake word, so there is nothing to copy."]
     elif a.model:
         lines.append("Nothing to add to **Don't wake up for**.")
     else:
         lines.append("No common words sound close to it.")
+    lines = wake_word_lines(split(a.typed) or spellings, alike, heard, add) + [""] + lines
+    if alike:
+        keep_clips(alike, "sounds-just-like-it")
     with open(a.notes, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
